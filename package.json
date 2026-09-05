@@ -1,0 +1,12 @@
+{
+  "name": "workbuddy-apps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "多应用 monorepo：每个应用独立放在 apps/<应用名>/ 下；部署到 workbuddy.link（由 WorkBuddy 内触发）",
+  "scripts": {
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7"
+  }
+}

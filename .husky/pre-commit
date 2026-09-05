@@ -1,0 +1,19 @@
+#!/usr/bin/env sh
+
+# ============================================================
+# 提交前校验（本地 git hook，husky）
+# 注意：husky 以 `sh -e` 执行本脚本，grep 无匹配会返回非零，
+#       故每个 $(...) 命令后必须接 `|| true`，避免误判为失败。
+# ============================================================
+
+# 禁止提交密钥 / 证书 / 环境变量文件
+SECRET=$(git diff --cached --name-only --diff-filter=ACM | grep -E '(^|/)\.env($|\.)|id_rsa|\.pem$' || true)
+if [ -n "$SECRET" ]; then
+  echo ""
+  echo "❌ 提交被拦截：检测到疑似密钥文件——"
+  echo "$SECRET"
+  echo "请勿将密钥 / 证书 / 环境变量文件提交进仓库。"
+  exit 1
+fi
+
+exit 0

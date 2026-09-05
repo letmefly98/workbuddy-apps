@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>投资资金动态</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div class="brand-text">
+        <h1>投资资金动态</h1>
+        <p id="brandDate"></p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <label class="filter-wrap">
+        <span class="filter-label">成员</span>
+        <select id="memberFilter" aria-label="筛选成员"></select>
+      </label>
+      <button id="btnAddInvest" class="btn btn-primary" type="button">记一笔投入</button>
+      <button id="btnAddReturn" class="btn btn-ghost" type="button">记一笔收益</button>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="stats-row" id="statsRow" aria-live="polite"></section>
+
+    <nav class="tabs" role="tablist" aria-label="视图切换">
+      <button class="tab active" data-tab="overview" role="tab" type="button" aria-selected="true">总览</button>
+      <button class="tab" data-tab="investments" role="tab" type="button" aria-selected="false">投入记录</button>
+      <button class="tab" data-tab="returns" role="tab" type="button" aria-selected="false">收益记录</button>
+      <button class="tab" data-tab="members" role="tab" type="button" aria-selected="false">成员与数据</button>
+    </nav>
+
+    <!-- 总览 -->
+    <section class="tab-panel active" id="tab-overview" role="tabpanel">
+      <div class="chart-grid">
+        <div class="card chart-card">
+          <div class="card-head">
+            <h3>每日收益</h3>
+            <p class="card-sub">红涨绿跌 · 单位：元</p>
+          </div>
+          <div class="chart" id="chartDaily"></div>
+        </div>
+        <div class="card chart-card">
+          <div class="card-head">
+            <h3>累计趋势</h3>
+            <p class="card-sub">累计确认金额 与 累计收益</p>
+          </div>
+          <div class="chart" id="chartCum"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3>成员概览</h3>
+        </div>
+        <div class="member-cards" id="memberCards"></div>
+      </div>
+    </section>
+
+    <!-- 投入记录 -->
+    <section class="tab-panel" id="tab-investments" role="tabpanel">
+      <div class="card">
+        <div class="card-head">
+          <h3>投入记录</h3>
+          <p class="card-sub" id="investCount"></p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>成员</th><th>基金</th><th>投入日期</th>
+                <th class="num">投入金额</th><th class="num">福利抵扣</th><th class="num">实付金额</th>
+                <th>状态</th><th class="num">手续费</th><th class="num">确认金额</th><th>确认日期</th>
+                <th class="ops">操作</th>
+              </tr>
+            </thead>
+            <tbody id="investBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 收益记录 -->
+    <section class="tab-panel" id="tab-returns" role="tabpanel">
+      <div class="card">
+        <div class="card-head">
+          <h3>收益记录</h3>
+          <p class="card-sub" id="returnCount"></p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>日期</th><th>成员</th><th>基金</th>
+                <th class="num">当日收益</th><th class="num">当日合计</th>
+                <th class="ops">操作</th>
+              </tr>
+            </thead>
+            <tbody id="returnBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 成员与数据 -->
+    <section class="tab-panel" id="tab-members" role="tabpanel">
+      <div class="card">
+        <div class="card-head">
+          <h3>成员管理</h3>
+          <button class="btn btn-small btn-ghost" id="btnAddMember" type="button">添加成员</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>成员</th><th class="num">累计投入</th><th class="num">实付合计</th>
+                <th class="num">确认金额</th><th class="num">累计收益</th><th class="num">收益率</th>
+                <th class="ops">操作</th>
+              </tr>
+            </thead>
+            <tbody id="memberBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">数据保存于云端，团队成员共享同一本账 <span class="sync-hint" id="syncStatus" aria-live="polite"></span></footer>
+
+  <!-- 模态框 -->
+  <div class="modal-overlay" id="modalOverlay" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-head">
+        <h3 id="modalTitle"></h3>
+        <button class="modal-close" id="modalClose" type="button" aria-label="关闭">&times;</button>
+      </div>
+      <form id="modalForm" novalidate></form>
+    </div>
+  </div>
+
+  <datalist id="fundList"></datalist>
+
+  <script src="js/echarts.min.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

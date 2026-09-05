@@ -1,0 +1,10 @@
+# 统一换行符：跨 Windows / Linux 协作时避免 CRLF 破坏脚本与 CI 配置
+* text=auto
+
+# shell 脚本与 git hook 强制 LF（否则 Windows 下 shebang 可能带 \r 导致无法执行）
+*.sh text eol=lf
+.husky/* text eol=lf
+
+# CI / YAML 配置强制 LF
+*.yml text eol=lf
+*.yaml text eol=lf

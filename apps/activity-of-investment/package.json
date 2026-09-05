@@ -1,0 +1,9 @@
+{
+  "name": "activity-of-investment",
+  "version": "1.0.0",
+  "private": true,
+  "description": "投资资金动态 —— 多人共享一本账",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

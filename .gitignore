@@ -1,0 +1,15 @@
+# ===== 依赖 =====
+node_modules/
+
+# ===== 密钥 / 环境（禁止提交）=====
+.env
+.env.*
+*.pem
+id_rsa
+id_rsa.pub
+
+# ===== 系统 / 编辑器 =====
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
