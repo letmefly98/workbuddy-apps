@@ -266,6 +266,7 @@ button { font-family: inherit; }
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
+  margin-bottom: 16px;
 }
 
 .chart-grid .card { margin-bottom: 0; }
@@ -306,6 +307,38 @@ button { font-family: inherit; }
 
 .v.up { color: var(--up); }
 .v.down { color: var(--down); }
+
+/* ============ 筛选栏 ============ */
+.filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  background: #fbfbf9;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.filter-bar .filter-wrap { height: 34px; padding: 0 10px; }
+
+.filter-bar .filter-wrap input[type="date"] {
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  cursor: pointer;
+  height: 100%;
+  min-width: 128px;
+}
+
+.filter-bar .filter-wrap input[type="date"]::-webkit-datetime-edit { color: var(--ink); }
+
+.filter-bar .link-btn { font-size: 12px; margin-left: auto; }
 
 /* ============ 表格 ============ */
 .table-wrap { overflow-x: auto; }
@@ -505,6 +538,10 @@ td.down { color: var(--down); font-weight: 600; }
   .form-row { grid-template-columns: 1fr; }
   .filter-wrap { flex: 1; }
   .filter-wrap select { flex: 1; min-width: 0; }
+  .filter-bar { padding: 10px; }
+  .filter-bar .filter-wrap { flex: 1 1 140px; }
+  .filter-bar .filter-wrap input[type="date"] { width: 100%; min-width: 0; }
+  .filter-bar .link-btn { margin-left: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

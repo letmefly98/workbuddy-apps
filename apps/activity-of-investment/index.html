@@ -32,6 +32,7 @@
       <button class="tab active" data-tab="overview" role="tab" type="button" aria-selected="true">总览</button>
       <button class="tab" data-tab="investments" role="tab" type="button" aria-selected="false">投入记录</button>
       <button class="tab" data-tab="returns" role="tab" type="button" aria-selected="false">收益记录</button>
+      <button class="tab" data-tab="funds" role="tab" type="button" aria-selected="false">基金统计</button>
       <button class="tab" data-tab="members" role="tab" type="button" aria-selected="false">成员与数据</button>
     </nav>
 
@@ -91,6 +92,13 @@
           <h3>收益记录</h3>
           <p class="card-sub" id="returnCount"></p>
         </div>
+        <div class="filter-bar">
+          <label class="filter-wrap">
+            <span class="filter-label">日期</span>
+            <input type="date" id="returnDateFilter" aria-label="按日期筛选收益记录">
+          </label>
+          <button class="link-btn" type="button" id="btnClearReturnFilter" hidden>清除筛选</button>
+        </div>
         <div class="table-wrap">
           <table>
             <thead>
@@ -101,6 +109,31 @@
               </tr>
             </thead>
             <tbody id="returnBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 基金统计 -->
+    <section class="tab-panel" id="tab-funds" role="tabpanel">
+      <div class="card">
+        <div class="card-head">
+          <h3>基金统计</h3>
+          <p class="card-sub" id="fundStatCount"></p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>基金</th>
+                <th class="num">累计投入</th>
+                <th class="num">确认金额</th>
+                <th class="num">累计收益</th>
+                <th class="num">收益率</th>
+                <th class="num">收益笔数</th>
+              </tr>
+            </thead>
+            <tbody id="fundStatBody"></tbody>
           </table>
         </div>
       </div>

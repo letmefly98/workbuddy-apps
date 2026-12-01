@@ -20,15 +20,29 @@ node server.js          # 打开 http://localhost:3000
 
 首次使用 / 新环境：在 Supabase Dashboard → SQL Editor 里执行 `supabase-setup.sql`（整体运行一次）。
 
+## 当前功能
+
+- 总览：统计卡、每日收益与累计趋势图表、成员卡片
+- 投入记录：系统赠送基金（投入可填 0）、福利抵扣、确认金额、批量录入记忆
+- 收益记录：按单日筛选（一个日期选择器 + 清除按钮）
+- 基金统计：按基金汇总累计收益与收益率（收益 ÷ 确认金额），受成员筛选联动
+- 成员与数据：成员管理、按成员工整统计
+
 ## 部署
 
-- **目标：workbuddy.link（现有链接，保持不变）**
-  `https://aa9c2286ccd74ea29a1f982bf3c3e228.app.workbuddy.link`
-- 部署由 **WorkBuddy 内触发**（workbuddy.link 的部署能力只有 WorkBuddy 能调用，无独立命令/CI）。
-- 流程：`git push` → 在 WorkBuddy 里让助手部署 → 助手把 `apps/activity-of-investment/` 同步到旧绑定目录 `E:\code\test\activity-of-investment\` → 上线。
-- ❌ 不要用 GitHub Actions / GitHub Pages。
+- **目标：Netlify** → https://activity-of-investment.netlify.app
+- 纯静态托管，发布包只需 `index.html` + `css/` + `js/`（不含 `server.js`、`package.json`、`supabase-setup.sql`）。
+- 由助手用 Netlify 凭据通过 CLI / API 部署，或在 Netlify 后台拖拽发布包；仓库未接 CI。
+- 根目录 `netlify.toml` / `_headers` 用于缓存与安全头（如随发布包一起上传）。
+- ❌ 旧目标 `aa9c2286ccd74ea29a1f982bf3c3e228.app.workbuddy.link` 已弃用，不再维护。
+- ❌ 不要添加 GitHub Actions / GitHub Pages 自动部署。
+
+## 代码源
+
+本应用代码以仓库 `apps/activity-of-investment/` 为准，**项目网盘中的旧副本已废弃**，不要再读取或同步。
 
 ## 约定提醒
 
 - echarts 走本地文件引用，随代码一起提交。
 - 数据在 Supabase，不要在本仓库放数据库文件（.db / .sqlite）。
+- 若接口报 `406 / PGRST106 Invalid schema: invest`，去 Supabase Dashboard → Project Settings → Data API，把 `invest` 勾进 Exposed Schemas。

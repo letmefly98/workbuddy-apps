@@ -2,7 +2,7 @@
   "name": "workbuddy-apps",
   "version": "1.0.0",
   "private": true,
-  "description": "多应用 monorepo：每个应用独立放在 apps/<应用名>/ 下；部署到 workbuddy.link（由 WorkBuddy 内触发）",
+  "description": "多应用 monorepo：每个应用独立放在 apps/<应用名>/ 下；代码源唯一为 GitHub，部署到 Netlify",
   "scripts": {
     "prepare": "husky"
   },

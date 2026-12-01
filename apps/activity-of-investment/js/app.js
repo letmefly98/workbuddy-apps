@@ -19,7 +19,7 @@ const SCHEMA = 'invest';
 const REST = SUPABASE_URL + '/rest/v1';
 
 let state = { members: [], investments: [], returns: [], funds: [] };
-let ui = { filter: 'all', tab: 'overview' };
+let ui = { filter: 'all', tab: 'overview', retDate: '' };
 
 /* ---------------- 云端同步（Supabase） ---------------- */
 function apiHeaders() {
@@ -192,6 +192,20 @@ function visibleReturns() {
   return ui.filter === 'all' ? state.returns : state.returns.filter(r => r.memberId === ui.filter);
 }
 
+/* 收益记录 tab 的日期筛选（不影响统计卡与图表）：空 = 全部，有值 = 只看这一天 */
+function filteredReturns() {
+  if (!ui.retDate) return visibleReturns();
+  return visibleReturns().filter(r => r.date === ui.retDate);
+}
+
+/* 把 ui 中的筛选状态同步到筛选栏控件 */
+function syncReturnFilterUI() {
+  const input = $('#returnDateFilter');
+  if (input && input.value !== ui.retDate) input.value = ui.retDate;
+  const clearBtn = $('#btnClearReturnFilter');
+  if (clearBtn) clearBtn.hidden = !ui.retDate;
+}
+
 /* ---------------- 汇总统计 ---------------- */
 function computeStats() {
   const inv = visibleInvestments();
@@ -200,6 +214,7 @@ function computeStats() {
 
   const invested = round2(inv.reduce((s, i) => s + Number(i.amount || 0), 0));
   const paid = round2(inv.reduce((s, i) => s + Number(i.paid || 0), 0));
+  const deductionSum = round2(inv.reduce((s, i) => s + Number(i.deduction || 0), 0));
   const confirmedSum = round2(confirmed.reduce((s, i) => s + Number(i.confirmedAmount || 0), 0));
   const cumReturn = round2(ret.reduce((s, r) => s + Number(r.amount || 0), 0));
 
@@ -213,7 +228,7 @@ function computeStats() {
   const rate = confirmedSum > 0 ? cumReturn / confirmedSum : null;
   const pending = inv.filter(i => i.status === 'pending').length;
 
-  return { invested, paid, confirmedSum, cumReturn, lastDay, lastDaySum, rate, pending, count: inv.length };
+  return { invested, paid, deductionSum, confirmedSum, cumReturn, lastDay, lastDaySum, rate, pending, count: inv.length };
 }
 
 function memberStats(memberId) {
@@ -378,7 +393,7 @@ function renderStats() {
       <div class="stat-sub">${s.count} 笔${s.pending ? ' · 待确认 ' + s.pending + ' 笔' : ''}</div></div>
     <div class="stat-card"><div class="stat-label">实付金额</div>
       <div class="stat-value">${fmt(s.paid)}</div>
-      <div class="stat-sub">含福利抵扣 ${fmt(round2(s.invested - s.paid))} 元</div></div>
+      <div class="stat-sub">含福利抵扣 ${fmt(s.deductionSum)} 元</div></div>
     <div class="stat-card"><div class="stat-label">确认金额</div>
       <div class="stat-value">${fmt(s.confirmedSum)}</div>
       <div class="stat-sub">已确认份额对应的金额</div></div>
@@ -451,10 +466,19 @@ function renderInvestTable() {
 
 /* ---------------- 渲染：收益记录表 ---------------- */
 function renderReturnTable() {
-  const list = visibleReturns().slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  $('#returnCount').textContent = list.length ? `共 ${list.length} 条` : '';
+  syncReturnFilterUI();
+  const list = filteredReturns().slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const sum = round2(list.reduce((s, r) => s + Number(r.amount || 0), 0));
+  const rangeTxt = ui.retDate ? `日期 ${ui.retDate}` : '全部日期';
+  $('#returnCount').textContent = list.length
+    ? `共 ${list.length} 条 · 合计 ${fmtSigned(sum)} 元 · ${rangeTxt}`
+    : `共 0 条 · ${rangeTxt}`;
   if (!list.length) {
-    $('#returnBody').innerHTML = `<tr><td colspan="6">${emptyHTML('暂无收益记录，点击右上角「记一笔收益」录入每日收益')}</td></tr>`;
+    const filtered = !!ui.retDate && visibleReturns().length > 0;
+    const text = filtered
+      ? '这一天没有收益记录，换个日期或点「清除筛选」'
+      : '暂无收益记录，点击右上角「记一笔收益」录入每日收益';
+    $('#returnBody').innerHTML = `<tr><td colspan="6">${emptyHTML(text)}</td></tr>`;
     return;
   }
   const dayTotals = {};
@@ -476,9 +500,65 @@ function renderReturnTable() {
   }).join('');
 }
 
+/* ---------------- 渲染：基金统计表 ----------------
+ * 按基金聚合投入与收益（受成员筛选影响），口径与顶部统计卡一致：
+ * 收益率 = 累计收益 / 确认金额（已确认投入的 confirmed_amount 合计） */
+function fundStats() {
+  const map = {};
+  const touch = f => {
+    const k = String(f == null ? '' : f).trim() || '未指定基金';
+    if (!map[k]) map[k] = { invested: 0, confirmedSum: 0, cumReturn: 0, retCount: 0, invCount: 0 };
+    return map[k];
+  };
+  visibleInvestments().forEach(i => {
+    const s = touch(i.fund);
+    s.invested = round2(s.invested + Number(i.amount || 0));
+    s.invCount++;
+    if (i.status === 'confirmed') s.confirmedSum = round2(s.confirmedSum + Number(i.confirmedAmount || 0));
+  });
+  visibleReturns().forEach(r => {
+    const s = touch(r.fund);
+    s.cumReturn = round2(s.cumReturn + Number(r.amount || 0));
+    s.retCount++;
+  });
+  return Object.keys(map)
+    .map(fund => {
+      const s = map[fund];
+      return { fund, invested: s.invested, confirmedSum: s.confirmedSum, cumReturn: s.cumReturn, retCount: s.retCount, invCount: s.invCount, rate: s.confirmedSum > 0 ? s.cumReturn / s.confirmedSum : null };
+    })
+    .sort((a, b) => b.cumReturn - a.cumReturn || b.invested - a.invested);
+}
+
+function renderFundStatTable() {
+  const list = fundStats();
+  const sum = round2(list.reduce((s, f) => s + f.cumReturn, 0));
+  const invested = round2(list.reduce((s, f) => s + f.invested, 0));
+  const confirmedSum = round2(list.reduce((s, f) => s + f.confirmedSum, 0));
+  const rateTxt = confirmedSum > 0 ? (sum > 0 ? '+' : '') + (sum / confirmedSum * 100).toFixed(2) + '%' : '--';
+  const who = ui.filter === 'all' ? '全部成员' : memberById(ui.filter).name;
+  $('#fundStatCount').textContent = list.length
+    ? `共 ${list.length} 只 · 合计 ${fmtSigned(sum)} 元 · 整体收益率 ${rateTxt} · ${who}`
+    : '';
+  if (!list.length) {
+    $('#fundStatBody').innerHTML = `<tr><td colspan="6">${emptyHTML('暂无基金数据，录入投入或收益后自动生成统计')}</td></tr>`;
+    return;
+  }
+  $('#fundStatBody').innerHTML = list.map(f => {
+    const r = f.rate == null ? '--' : (f.rate > 0 ? '+' : '') + (f.rate * 100).toFixed(2) + '%';
+    const v = f.cumReturn;
+    return `<tr>
+      <td class="fund-cell" title="${esc(f.fund)}">${esc(f.fund)}</td>
+      <td class="num">${fmt(f.invested)}</td>
+      <td class="num">${fmt(f.confirmedSum)}</td>
+      <td class="num ${v >= 0 ? 'up' : 'down'}">${fmtSigned(v)}</td>
+      <td class="num ${f.rate != null ? (f.rate >= 0 ? 'up' : 'down') : ''}">${r}</td>
+      <td class="num">${f.retCount}</td>
+    </tr>`;
+  }).join('');
+}
+
 /* ---------------- 渲染：成员管理表 ---------------- */
-function renderMemberTable() {
-  if (!state.members.length) {
+function renderMemberTable() {  if (!state.members.length) {
     $('#memberBody').innerHTML = `<tr><td colspan="7">${emptyHTML('暂无成员，点击右上角「添加成员」')}</td></tr>`;
     return;
   }
@@ -520,6 +600,7 @@ function renderAll() {
   renderMemberCards();
   renderInvestTable();
   renderReturnTable();
+  renderFundStatTable();
   renderMemberTable();
   $('#brandDate').textContent = new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
 }
@@ -616,22 +697,47 @@ function fundFieldHTML(data) {
   </div>`;
 }
 
+/* ---- 批量录入：记住上次输入的成员与日期（sessionStorage，页签级） ---- */
+const LAST_MEMBER_KEY = 'ledger.lastMemberId';      // 成员：投入/收益共用
+const LAST_INVEST_DATE_KEY = 'ledger.lastInvestDate';
+const LAST_RETURN_DATE_KEY = 'ledger.lastReturnDate';
+
+function ssGet(key) {
+  try { return sessionStorage.getItem(key) || ''; } catch (e) { return ''; }
+}
+function ssSet(key, val) {
+  try { sessionStorage.setItem(key, val == null ? '' : String(val)); } catch (e) { /* 隐私模式静默 */ }
+}
+
+/* 上次保存的成员 id；若该成员已被删除则返回 null，表单自动回落到第一位成员 */
+function lastMemberId() {
+  const id = ssGet(LAST_MEMBER_KEY);
+  return state.members.some(m => m.id === id) ? id : null;
+}
+
 /* ---- 投入记录表单 ---- */
+/* 本笔的有效投入额（到账口径）：
+   正常情况下等于「投入金额」；系统赠送基金时投入金额填 0，以「福利抵扣」额为准 */
+function investBase(amount, deduction) {
+  return round2(Math.max(Number(amount) || 0, Number(deduction) || 0));
+}
+
 function investFormHTML(data) {
   const d = data || {};
   return memberSelectHTML('memberId', d.memberId || (state.members[0] && state.members[0].id)) +
     fundFieldHTML(d) +
     `<div class="form-row">` +
     fieldHTML('investDate', '投入日期', `<input type="date" name="investDate" value="${esc(d.investDate || today())}" required>`) +
-    fieldHTML('amount', '投入金额（元）', `<input type="number" name="amount" step="0.01" min="0.01" value="${d.amount != null ? d.amount : ''}" placeholder="0.00" required>`) +
+    fieldHTML('amount', '投入金额（元）', `<input type="number" name="amount" step="0.01" min="0" value="${d.amount != null ? d.amount : ''}" placeholder="0.00">`,
+      { hint: '系统赠送的基金可填 0，只填福利抵扣' }) +
     `</div>` +
     `<div class="form-row">` +
-    fieldHTML('deduction', '福利抵扣（元）', `<input type="number" name="deduction" step="0.01" min="0" value="${d.deduction != null ? d.deduction : 0}" required>`,
-      { hint: '实付金额：<span id="paidPreview">--</span> 元（投入金额 − 福利抵扣）' }) +
+    fieldHTML('deduction', '福利抵扣（元）', `<input type="number" name="deduction" step="0.01" min="0" value="${d.deduction != null ? d.deduction : 0}">`,
+      { hint: '实付金额：<span id="paidPreview">--</span> 元（投入金额 − 福利抵扣，最低 0）' }) +
     (d.status === 'confirmed'
       ? fieldHTML('confirmDate', '确认日期', `<input type="date" name="confirmDate" value="${esc(d.confirmDate || today())}">`) +
         fieldHTML('fee', '手续费（元）', `<input type="number" name="fee" step="0.01" min="0" value="${d.fee != null ? d.fee : 0}">`,
-          { hint: '确认金额：<span id="confirmedPreview">--</span> 元（投入金额 − 手续费）' })
+          { hint: '确认金额：<span id="confirmedPreview">--</span> 元（到账金额 − 手续费）' })
       : '') +
     `</div>`;
 }
@@ -643,11 +749,11 @@ function bindInvestPreview() {
   const upd = () => {
     const a = Number(amount.value) || 0, dd = Number(deduction.value) || 0;
     const pp = $('#paidPreview');
-    if (pp) pp.textContent = fmt(round2(a - dd));
+    if (pp) pp.textContent = fmt(round2(Math.max(0, a - dd)));
     if (fee) {
       const f = Number(fee.value) || 0;
       const cp = $('#confirmedPreview');
-      if (cp) cp.textContent = fmt(round2(a - f));
+      if (cp) cp.textContent = fmt(round2(investBase(a, dd) - f));
     }
   };
   [amount, deduction, fee].forEach(el => el && el.addEventListener('input', upd));
@@ -658,31 +764,42 @@ function readInvestForm() {
   const memberId = getFormValue('memberId');
   const fund = getFormValue('fund');
   const investDate = getFormValue('investDate');
-  const amount = Number(getFormValue('amount'));
-  const deduction = Number(getFormValue('deduction') || 0);
+  const amountRaw = getFormValue('amount');
+  const deductionRaw = getFormValue('deduction');
+  const amount = amountRaw === '' ? 0 : Number(amountRaw);
+  const deduction = deductionRaw === '' ? 0 : Number(deductionRaw);
 
   let ok = true;
   if (!fund) { setFieldError('fund', '请填写基金名称'); ok = false; }
   if (!investDate) { setFieldError('investDate', '请选择投入日期'); ok = false; }
-  if (!(amount > 0)) { setFieldError('amount', '投入金额必须大于 0'); ok = false; }
-  if (deduction < 0 || deduction >= amount) { setFieldError('deduction', '福利抵扣需 ≥ 0 且小于投入金额'); ok = false; }
+  if (!isFinite(amount) || amount < 0) { setFieldError('amount', '投入金额需 ≥ 0'); ok = false; }
+  if (!isFinite(deduction) || deduction < 0) { setFieldError('deduction', '福利抵扣需 ≥ 0'); ok = false; }
+  if (isFinite(amount) && isFinite(deduction) && amount === 0 && deduction === 0) {
+    setFieldError('amount', '请至少填写投入金额或福利抵扣');
+    ok = false;
+  }
+  if (isFinite(amount) && isFinite(deduction) && amount > 0 && deduction > amount) {
+    setFieldError('deduction', '福利抵扣不能超过投入金额');
+    ok = false;
+  }
   if (!ok) return null;
 
+  const base = investBase(amount, deduction);
   const rec = {
     memberId, fund, investDate,
     amount: round2(amount),
     deduction: round2(deduction),
-    paid: round2(amount - deduction),
+    paid: round2(Math.max(0, amount - deduction)),
   };
 
   if (modalForm.querySelector('[name="fee"]')) {
     const fee = Number(getFormValue('fee') || 0);
     const confirmDate = getFormValue('confirmDate');
-    if (fee < 0 || fee >= amount) { setFieldError('fee', '手续费需 ≥ 0 且小于投入金额'); return null; }
+    if (!isFinite(fee) || fee < 0 || fee >= base) { setFieldError('fee', '手续费需 ≥ 0 且小于到账金额'); return null; }
     rec.status = 'confirmed';
     rec.fee = round2(fee);
     rec.confirmDate = confirmDate || investDate;
-    rec.confirmedAmount = round2(amount - fee);
+    rec.confirmedAmount = round2(base - fee);
   } else {
     rec.status = 'pending';
     rec.fee = null;
@@ -694,13 +811,15 @@ function readInvestForm() {
 
 function openAddInvest() {
   if (!state.members.length) { alert('请先到「成员与数据」添加成员'); return; }
-  openModal('记一笔投入', investFormHTML(null), async () => {
+  openModal('记一笔投入', investFormHTML({ memberId: lastMemberId(), investDate: ssGet(LAST_INVEST_DATE_KEY) }), async () => {
     clearFieldErrors();
     const rec = readInvestForm();
     if (!rec) return false;
     rec.id = uid();
     try {
       await apiInsert('investments', invToRow(rec));
+      ssSet(LAST_MEMBER_KEY, rec.memberId);        // 保存成功才记住，取消/失败不覆盖
+      ssSet(LAST_INVEST_DATE_KEY, rec.investDate);
       return true;
     } catch (e) { showSyncHint('保存失败：' + (e.message || '网络错误')); return false; }
   });
@@ -728,27 +847,31 @@ function openEditInvest(id) {
 function openConfirmInvest(id) {
   const inv = state.investments.find(i => i.id === id);
   if (!inv || inv.status !== 'pending') return;
+  const base = investBase(inv.amount, inv.deduction);
+  const amountTxt = Number(inv.amount) > 0
+    ? `投入 ${fmt(inv.amount)} 元`
+    : `系统赠送 ${fmt(inv.deduction)} 元`;
   const body = `
     <div class="field"><label>基金</label>
-      <div class="hint">${esc(inv.fund)} · 投入 ${fmt(inv.amount)} 元 · 实付 ${fmt(inv.paid)} 元</div></div>
+      <div class="hint">${esc(inv.fund)} · ${amountTxt} · 实付 ${fmt(inv.paid)} 元</div></div>
     <div class="form-row">` +
     fieldHTML('fee', '手续费（元）', `<input type="number" name="fee" step="0.01" min="0" value="0" required>`,
-      { hint: '确认金额：<span id="confirmedPreview">--</span> 元（投入金额 − 手续费）' }) +
+      { hint: '确认金额：<span id="confirmedPreview">--</span> 元（到账金额 − 手续费）' }) +
     fieldHTML('confirmDate', '确认日期', `<input type="date" name="confirmDate" value="${today()}" required>`) +
     `</div><hr class="divider">`;
   openModal('确认买入成功', body, async () => {
     clearFieldErrors();
     const fee = Number(getFormValue('fee'));
     const confirmDate = getFormValue('confirmDate');
-    if (!(fee >= 0) || fee >= inv.amount) { setFieldError('fee', '手续费需 ≥ 0 且小于投入金额'); return false; }
+    if (!isFinite(fee) || fee < 0 || fee >= base) { setFieldError('fee', '手续费需 ≥ 0 且小于到账金额'); return false; }
     if (!confirmDate) { setFieldError('confirmDate', '请选择确认日期'); return false; }
     try {
-      await apiUpdate('investments', id, { status: 'confirmed', fee: round2(fee), confirm_date: confirmDate, confirmed_amount: round2(inv.amount - fee) });
+      await apiUpdate('investments', id, { status: 'confirmed', fee: round2(fee), confirm_date: confirmDate, confirmed_amount: round2(base - fee) });
       return true;
     } catch (e) { showSyncHint('确认失败：' + (e.message || '网络错误')); return false; }
   }, '确认');
   const fee = modalForm.querySelector('[name="fee"]');
-  const upd = () => { const cp = $('#confirmedPreview'); if (cp) cp.textContent = fmt(round2(inv.amount - (Number(fee.value) || 0))); };
+  const upd = () => { const cp = $('#confirmedPreview'); if (cp) cp.textContent = fmt(round2(base - (Number(fee.value) || 0))); };
   fee.addEventListener('input', upd);
   upd();
 }
@@ -783,13 +906,15 @@ function readReturnForm() {
 
 function openAddReturn() {
   if (!state.members.length) { alert('请先到「成员与数据」添加成员'); return; }
-  openModal('记一笔收益', returnFormHTML(null), async () => {
+  openModal('记一笔收益', returnFormHTML({ memberId: lastMemberId(), date: ssGet(LAST_RETURN_DATE_KEY) }), async () => {
     clearFieldErrors();
     const rec = readReturnForm();
     if (!rec) return false;
     rec.id = uid();
     try {
       await apiInsert('returns', retToRow(rec));
+      ssSet(LAST_MEMBER_KEY, rec.memberId);        // 保存成功才记住，取消/失败不覆盖
+      ssSet(LAST_RETURN_DATE_KEY, rec.date);
       return true;
     } catch (e) { showSyncHint('保存失败：' + (e.message || '网络错误')); return false; }
   });
@@ -896,6 +1021,20 @@ $('#memberFilter').addEventListener('change', e => {
   renderCharts();
   renderMemberCards();
   renderInvestTable();
+  renderReturnTable();
+  renderFundStatTable();
+});
+
+/* 收益记录：按单日筛选 */
+$('#returnDateFilter').addEventListener('change', e => {
+  ui.retDate = e.target.value;
+  syncReturnFilterUI();
+  renderReturnTable();
+});
+
+$('#btnClearReturnFilter').addEventListener('click', () => {
+  ui.retDate = '';
+  syncReturnFilterUI();
   renderReturnTable();
 });
 
