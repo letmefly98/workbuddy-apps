@@ -22,6 +22,7 @@
       </label>
       <button id="btnAddInvest" class="btn btn-primary" type="button">记一笔投入</button>
       <button id="btnAddReturn" class="btn btn-ghost" type="button">记一笔收益</button>
+      <button id="btnAddSell" class="btn btn-ghost" type="button">记一笔卖出</button>
     </div>
   </header>
 
@@ -31,6 +32,7 @@
     <nav class="tabs" role="tablist" aria-label="视图切换">
       <button class="tab active" data-tab="overview" role="tab" type="button" aria-selected="true">总览</button>
       <button class="tab" data-tab="investments" role="tab" type="button" aria-selected="false">投入记录</button>
+      <button class="tab" data-tab="sells" role="tab" type="button" aria-selected="false">卖出记录</button>
       <button class="tab" data-tab="returns" role="tab" type="button" aria-selected="false">收益记录</button>
       <button class="tab" data-tab="funds" role="tab" type="button" aria-selected="false">基金统计</button>
       <button class="tab" data-tab="members" role="tab" type="button" aria-selected="false">成员与数据</button>
@@ -49,7 +51,7 @@
         <div class="card chart-card">
           <div class="card-head">
             <h3>累计趋势</h3>
-            <p class="card-sub">累计确认金额 与 累计收益</p>
+            <p class="card-sub">当前持仓成本 与 累计收益</p>
           </div>
           <div class="chart" id="chartCum"></div>
         </div>
@@ -80,6 +82,28 @@
               </tr>
             </thead>
             <tbody id="investBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 卖出记录 -->
+    <section class="tab-panel" id="tab-sells" role="tabpanel">
+      <div class="card">
+        <div class="card-head">
+          <h3>卖出记录</h3>
+          <p class="card-sub" id="sellCount"></p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>卖出日期</th><th>成员</th><th>基金</th>
+                <th class="num">手续费</th><th class="num">确认金额</th>
+                <th>确认日期</th><th class="ops">操作</th>
+              </tr>
+            </thead>
+            <tbody id="sellBody"></tbody>
           </table>
         </div>
       </div>
@@ -130,6 +154,7 @@
                 <th class="num">确认金额</th>
                 <th class="num">累计收益</th>
                 <th class="num">其中累计分红</th>
+                <th class="num">当前持仓成本</th>
                 <th class="num">收益率</th>
                 <th class="num">收益笔数</th>
               </tr>

@@ -41,6 +41,17 @@ create table if not exists invest.returns (
 -- 兼容已有库：补齐收益类型字段（幂等）
 alter table invest.returns add column if not exists type text not null default 'daily';
 
+-- 卖出/赎回记录：确认日期为空=待确认，填了=已确认；持仓成本按确认金额扣减
+create table if not exists invest.sells (
+  id               text primary key,
+  member_id        text not null references invest.members(id) on delete cascade,
+  fund             text,
+  date             date,
+  fee              numeric,                        -- 手续费（手填）
+  confirm_date     date,                           -- 确认日期（空=待确认）
+  confirmed_amount numeric                         -- 确认金额／实际到账
+);
+
 create table if not exists invest.funds (
   name text primary key
 );
@@ -49,16 +60,20 @@ create table if not exists invest.funds (
 alter table invest.members     enable row level security;
 alter table invest.investments enable row level security;
 alter table invest.returns     enable row level security;
+alter table invest.sells       enable row level security;
 alter table invest.funds       enable row level security;
 
 create policy "anon_all" on invest.members     for all to anon using (true) with check (true);
 create policy "anon_all" on invest.investments for all to anon using (true) with check (true);
 create policy "anon_all" on invest.returns     for all to anon using (true) with check (true);
+create policy "anon_all" on invest.sells       for all to anon using (true) with check (true);
 create policy "anon_all" on invest.funds       for all to anon using (true) with check (true);
 
 -- 4. 授权：自定义 schema 默认不给 anon 任何权限，必须显式 GRANT
 grant usage on schema invest to anon, authenticated, service_role;
 grant select, insert, update, delete on all tables in schema invest to anon, authenticated, service_role;
+-- ON ALL TABLES 不会自动覆盖之后新建的表，补一次显式授权
+grant select, insert, update, delete on invest.sells to anon, authenticated, service_role;
 
 -- 5. 暴露 schema 给 REST API（PostgREST）
 --    注意：手动设置后，Dashboard 的「Exposed schemas」将不再接管；如需恢复，运行：
