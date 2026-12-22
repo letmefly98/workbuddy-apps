@@ -13,3 +13,6 @@ id_rsa.pub
 Thumbs.db
 *.log
 *.tmp
+
+# ===== 本地部署工具状态 =====
+.netlify/
