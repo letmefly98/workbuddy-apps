@@ -33,7 +33,7 @@ node server.js          # 打开 http://localhost:3000
 - **目标：Netlify** → https://activity-of-investment.netlify.app
 - 纯静态托管，发布包只需 `index.html` + `css/` + `js/`（不含 `server.js`、`package.json`、`supabase-setup.sql`）。
 - 由助手用 Netlify 凭据通过 CLI / API 部署，或在 Netlify 后台拖拽发布包；仓库未接 CI。
-- 根目录 `netlify.toml` / `_headers` 用于缓存与安全头（如随发布包一起上传）。
+- 当前仓库不包含 `netlify.toml` / `_headers` 等部署配置文件；发布包就是 `index.html` + `css/` + `js/`。如后续需要缓存策略或安全响应头，再单独在发布包中补充。
 - ❌ 旧目标 `aa9c2286ccd74ea29a1f982bf3c3e228.app.workbuddy.link` 已弃用，不再维护。
 - ❌ 不要添加 GitHub Actions / GitHub Pages 自动部署。
 
