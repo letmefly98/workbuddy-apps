@@ -483,7 +483,7 @@ function renderReturnTable() {
     const text = filtered
       ? '这一天没有收益记录，换个日期或点「清除筛选」'
       : '暂无收益记录，点击右上角「记一笔收益」录入每日收益';
-    $('#returnBody').innerHTML = `<tr><td colspan="7">${emptyHTML(text)}</td></tr>`;
+    $('#returnBody').innerHTML = `<tr><td colspan="6">${emptyHTML(text)}</td></tr>`;
     return;
   }
   const dayTotals = {};
@@ -492,11 +492,13 @@ function renderReturnTable() {
     const m = memberById(r.memberId);
     const v = Number(r.amount);
     const isDiv = r.type === 'dividend';
+    const fundCell = isDiv
+      ? `<td class="fund-cell with-tag" title="${esc(r.fund)}"><span class="fund-name">${esc(r.fund)}</span> <span class="pill dividend">分红</span></td>`
+      : `<td class="fund-cell" title="${esc(r.fund)}">${esc(r.fund)}</td>`;
     return `<tr>
       <td>${esc(r.date)}</td>
       <td><span class="member-dot" style="display:inline-block;vertical-align:1px;margin-right:6px;background:${m.color}"></span>${esc(m.name)}</td>
-      <td class="fund-cell" title="${esc(r.fund)}">${esc(r.fund)}</td>
-      <td>${isDiv ? '<span class="pill dividend">分红</span>' : '<span class="type-plain">每日</span>'}</td>
+      ${fundCell}
       <td class="num ${v >= 0 ? 'up' : 'down'}">${fmtSigned(v)}</td>
       <td class="num">${fmt(dayTotals[r.date])}</td>
       <td class="ops">

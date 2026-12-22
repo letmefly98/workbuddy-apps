@@ -393,9 +393,11 @@ td.down { color: var(--down); font-weight: 600; }
 
 .pill.pending { color: var(--pending); background: var(--pending-soft); }
 
-.pill.dividend { color: var(--pending); background: var(--pending-soft); }
+.pill.dividend { color: var(--pending); background: var(--pending-soft); vertical-align: middle; }
 
-.type-plain { color: var(--ink-3); font-size: 12px; }
+.fund-cell.with-tag { max-width: none; }
+
+.fund-cell .fund-name { display: inline-block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 
 /* 空状态 */
 .empty {
