@@ -34,8 +34,12 @@ create table if not exists invest.returns (
   member_id text not null references invest.members(id) on delete cascade,
   fund      text,
   date      date,
-  amount    numeric
+  amount    numeric,
+  type      text not null default 'daily'   -- daily=每日收益，dividend=分红
 );
+
+-- 兼容已有库：补齐收益类型字段（幂等）
+alter table invest.returns add column if not exists type text not null default 'daily';
 
 create table if not exists invest.funds (
   name text primary key

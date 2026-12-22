@@ -84,11 +84,15 @@ function invFromRow(r) {
     confirmDate: r.confirm_date, fee: r.fee, confirmedAmount: r.confirmed_amount,
   };
 }
+let returnsHasType = true;   // 由 loadAll 按线上表结构探测，未迁移时写入不带 type 字段
+
 function retToRow(o) {
-  return { id: o.id, member_id: o.memberId, fund: o.fund, date: o.date, amount: o.amount };
+  const row = { id: o.id, member_id: o.memberId, fund: o.fund, date: o.date, amount: o.amount };
+  if (returnsHasType) row.type = o.type === 'dividend' ? 'dividend' : 'daily';
+  return row;
 }
 function retFromRow(r) {
-  return { id: r.id, memberId: r.member_id, fund: r.fund, date: r.date, amount: r.amount };
+  return { id: r.id, memberId: r.member_id, fund: r.fund, date: r.date, amount: r.amount, type: r.type === 'dividend' ? 'dividend' : 'daily' };
 }
 
 let lastRawSig = null;
@@ -100,6 +104,7 @@ async function loadAll() {
     apiSelect('/returns?select=*&order=id'),
     apiSelect('/funds?select=*&order=name'),
   ]);
+  returnsHasType = !returns.length || Object.prototype.hasOwnProperty.call(returns[0], 'type');
   lastRawSig = JSON.stringify({ members, investments, returns, funds });
   return {
     members: members.map(m => ({ id: m.id, name: m.name, color: m.color })),
@@ -478,7 +483,7 @@ function renderReturnTable() {
     const text = filtered
       ? '这一天没有收益记录，换个日期或点「清除筛选」'
       : '暂无收益记录，点击右上角「记一笔收益」录入每日收益';
-    $('#returnBody').innerHTML = `<tr><td colspan="6">${emptyHTML(text)}</td></tr>`;
+    $('#returnBody').innerHTML = `<tr><td colspan="7">${emptyHTML(text)}</td></tr>`;
     return;
   }
   const dayTotals = {};
@@ -486,10 +491,12 @@ function renderReturnTable() {
   $('#returnBody').innerHTML = list.map(r => {
     const m = memberById(r.memberId);
     const v = Number(r.amount);
+    const isDiv = r.type === 'dividend';
     return `<tr>
       <td>${esc(r.date)}</td>
       <td><span class="member-dot" style="display:inline-block;vertical-align:1px;margin-right:6px;background:${m.color}"></span>${esc(m.name)}</td>
       <td class="fund-cell" title="${esc(r.fund)}">${esc(r.fund)}</td>
+      <td>${isDiv ? '<span class="pill dividend">分红</span>' : '<span class="type-plain">每日</span>'}</td>
       <td class="num ${v >= 0 ? 'up' : 'down'}">${fmtSigned(v)}</td>
       <td class="num">${fmt(dayTotals[r.date])}</td>
       <td class="ops">
@@ -507,7 +514,7 @@ function fundStats() {
   const map = {};
   const touch = f => {
     const k = String(f == null ? '' : f).trim() || '未指定基金';
-    if (!map[k]) map[k] = { invested: 0, confirmedSum: 0, cumReturn: 0, retCount: 0, invCount: 0 };
+    if (!map[k]) map[k] = { invested: 0, confirmedSum: 0, cumReturn: 0, dividendSum: 0, retCount: 0, invCount: 0 };
     return map[k];
   };
   visibleInvestments().forEach(i => {
@@ -519,12 +526,13 @@ function fundStats() {
   visibleReturns().forEach(r => {
     const s = touch(r.fund);
     s.cumReturn = round2(s.cumReturn + Number(r.amount || 0));
+    if (r.type === 'dividend') s.dividendSum = round2(s.dividendSum + Number(r.amount || 0));
     s.retCount++;
   });
   return Object.keys(map)
     .map(fund => {
       const s = map[fund];
-      return { fund, invested: s.invested, confirmedSum: s.confirmedSum, cumReturn: s.cumReturn, retCount: s.retCount, invCount: s.invCount, rate: s.confirmedSum > 0 ? s.cumReturn / s.confirmedSum : null };
+      return { fund, invested: s.invested, confirmedSum: s.confirmedSum, cumReturn: s.cumReturn, dividendSum: s.dividendSum, retCount: s.retCount, invCount: s.invCount, rate: s.confirmedSum > 0 ? s.cumReturn / s.confirmedSum : null };
     })
     .sort((a, b) => b.cumReturn - a.cumReturn || b.invested - a.invested);
 }
@@ -540,17 +548,19 @@ function renderFundStatTable() {
     ? `共 ${list.length} 只 · 合计 ${fmtSigned(sum)} 元 · 整体收益率 ${rateTxt} · ${who}`
     : '';
   if (!list.length) {
-    $('#fundStatBody').innerHTML = `<tr><td colspan="6">${emptyHTML('暂无基金数据，录入投入或收益后自动生成统计')}</td></tr>`;
+    $('#fundStatBody').innerHTML = `<tr><td colspan="7">${emptyHTML('暂无基金数据，录入投入或收益后自动生成统计')}</td></tr>`;
     return;
   }
   $('#fundStatBody').innerHTML = list.map(f => {
     const r = f.rate == null ? '--' : (f.rate > 0 ? '+' : '') + (f.rate * 100).toFixed(2) + '%';
     const v = f.cumReturn;
+    const dv = f.dividendSum || 0;
     return `<tr>
       <td class="fund-cell" title="${esc(f.fund)}">${esc(f.fund)}</td>
       <td class="num">${fmt(f.invested)}</td>
       <td class="num">${fmt(f.confirmedSum)}</td>
       <td class="num ${v >= 0 ? 'up' : 'down'}">${fmtSigned(v)}</td>
+      <td class="num ${dv > 0 ? 'up' : ''}">${dv > 0 ? fmtSigned(dv) : fmt(dv)}</td>
       <td class="num ${f.rate != null ? (f.rate >= 0 ? 'up' : 'down') : ''}">${r}</td>
       <td class="num">${f.retCount}</td>
     </tr>`;
@@ -879,19 +889,27 @@ function openConfirmInvest(id) {
 /* ---- 收益记录表单 ---- */
 function returnFormHTML(data) {
   const d = data || {};
+  const type = d.type === 'dividend' ? 'dividend' : 'daily';
   return `<div class="form-row">` +
     fieldHTML('date', '日期', `<input type="date" name="date" value="${esc(d.date || today())}" required>`) +
     memberSelectHTML('memberId', d.memberId || (state.members[0] && state.members[0].id)) +
     `</div>` +
     fundFieldHTML(d) +
-    fieldHTML('amount', '当日收益（元）', `<input type="number" name="amount" step="0.01" value="${d.amount != null ? d.amount : ''}" placeholder="正数盈利，负数亏损，如 -0.16" required>`,
-      { hint: '盈利为正（红），亏损为负（绿）' });
+    `<div class="form-row">` +
+    fieldHTML('type', '收益类型', `<select name="type">
+      <option value="daily"${type === 'daily' ? ' selected' : ''}>每日收益</option>
+      <option value="dividend"${type === 'dividend' ? ' selected' : ''}>分红</option>
+    </select>`, { hint: '分红归属到对应基金，仅增加累计收益、不计入投入本金' }) +
+    fieldHTML('amount', '收益金额（元）', `<input type="number" name="amount" step="0.01" value="${d.amount != null ? d.amount : ''}" placeholder="正数盈利，负数亏损，如 -0.16" required>`,
+      { hint: '盈利为正（红），亏损为负（绿）' }) +
+    `</div>`;
 }
 
 function readReturnForm() {
   const date = getFormValue('date');
   const memberId = getFormValue('memberId');
   const fund = getFormValue('fund');
+  const type = getFormValue('type') === 'dividend' ? 'dividend' : 'daily';
   const amount = getFormValue('amount');
   let ok = true;
   if (!date) { setFieldError('date', '请选择日期'); ok = false; }
@@ -901,7 +919,7 @@ function readReturnForm() {
     ok = false;
   }
   if (!ok) return null;
-  return { date, memberId, fund, amount: round2(Number(amount)) };
+  return { date, memberId, fund, type, amount: round2(Number(amount)) };
 }
 
 function openAddReturn() {

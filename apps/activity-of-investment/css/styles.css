@@ -393,6 +393,10 @@ td.down { color: var(--down); font-weight: 600; }
 
 .pill.pending { color: var(--pending); background: var(--pending-soft); }
 
+.pill.dividend { color: var(--pending); background: var(--pending-soft); }
+
+.type-plain { color: var(--ink-3); font-size: 12px; }
+
 /* 空状态 */
 .empty {
   text-align: center;
